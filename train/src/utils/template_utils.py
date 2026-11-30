@@ -12,6 +12,7 @@ def create_marker_mask(
     n_left: int|dict,
     marker_pattern: str = r"<MARKER###(\d+)>",
     overlap_mode: str = "none",
+    generation_prompt_ids: List[int] = None,
 ) -> Dict[str, Union[torch.Tensor, Dict[int, torch.Tensor]]]:
     """Tokenize texts and build one left-context mask per marker id.
 
@@ -130,6 +131,13 @@ def create_marker_mask(
 
     del tokenizer_output["offset_mapping"]
     tokenizer_output["marker_masks"] = marker_masks
+    if generation_prompt_ids:
+        assistant_start = find_subtensor_last_indices(
+            input_ids, torch.tensor(generation_prompt_ids, dtype=torch.long)
+        ).clamp(min=0)
+    else:
+        assistant_start = torch.zeros(input_ids.shape[0], dtype=torch.long)
+    tokenizer_output["assistant_start"] = assistant_start
 
     return tokenizer_output
 
@@ -137,21 +145,21 @@ def create_marker_mask(
 from PIL import Image
 
 
+def _to_id_list(tokens):
+    if hasattr(tokens, 'input_ids') or isinstance(tokens, dict):
+        tokens = tokens['input_ids']
+    if isinstance(tokens, torch.Tensor):
+        tokens = tokens.tolist()
+    if tokens and isinstance(tokens[0], (list, tuple)):
+        tokens = list(tokens[0])
+    return list(tokens)
+
+
 def get_generation_prompt_ids_vl(processor) -> List[int]:
     '''Return chat-template generation prompt ids.
 
     For Qwen this is typically [151644, 77091, 198] (<|im_start|>assistant\\n).
     '''
-    def _to_id_list(tokens):
-        # normalize BatchEncoding / dict / Tensor / list[list] return shapes
-        if hasattr(tokens, 'input_ids') or isinstance(tokens, dict):
-            tokens = tokens['input_ids']
-        if isinstance(tokens, torch.Tensor):
-            tokens = tokens.tolist()
-        if tokens and isinstance(tokens[0], (list, tuple)):
-            tokens = list(tokens[0])
-        return list(tokens)
-
     # NOTE: VL processors (e.g. Qwen3-VL) require content in the structured list
     # format; a plain string raises
     messages = [{'role': 'user', 'content': [{'type': 'text', 'text': 'test'}]}]
@@ -159,6 +167,17 @@ def get_generation_prompt_ids_vl(processor) -> List[int]:
     tokens2 = _to_id_list(processor.apply_chat_template(messages, tokenize=True, add_generation_prompt=True))
     assert all([a == b for a, b in zip(tokens1, tokens2)])
     return tokens2[len(tokens1):]
+
+
+def get_generation_prompt_ids(tokenizer) -> List[int]:
+    '''Return chat-template generation prompt ids for a text tokenizer.'''
+    messages = [{'role': 'user', 'content': 'test'}]
+    without_prompt = _to_id_list(
+        tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=False))
+    with_prompt = _to_id_list(
+        tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True))
+    assert without_prompt == with_prompt[:len(without_prompt)]
+    return with_prompt[len(without_prompt):]
 
 
 def find_subtensor_last_indices(xs: torch.Tensor, y: torch.Tensor) -> torch.Tensor:

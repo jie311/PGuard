@@ -12,7 +12,9 @@ from torch.utils.data import IterableDataset
 # load()), aborting the whole DataLoader outside any user try/except.
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
-from src.utils.template_utils import create_marker_mask, create_marker_mask_vl, get_generation_prompt_ids_vl
+from src.utils.template_utils import (
+    create_marker_mask, create_marker_mask_vl, get_generation_prompt_ids, get_generation_prompt_ids_vl,
+)
 
 
 class BaseStreamingDataset(IterableDataset):
@@ -237,6 +239,7 @@ class TextStreamingDataset(BaseStreamingDataset):
             label_col=label_col,
         )
         self.tokenizer = tokenizer
+        self.generation_prompt_ids = get_generation_prompt_ids(tokenizer)
 
     def encoder(self, item):
         try:
@@ -302,6 +305,7 @@ class TextStreamingDataset(BaseStreamingDataset):
             n_left=self.marker_sight,
             marker_pattern=self.marker_pattern,
             overlap_mode=self.overlap_mode,
+            generation_prompt_ids=self.generation_prompt_ids,
         )
         batch_input_ids = model_inputs['input_ids']
         batch_attention_mask = model_inputs['attention_mask']
@@ -326,6 +330,7 @@ class TextStreamingDataset(BaseStreamingDataset):
             'batch_input_ids': batch_input_ids,
             'batch_attention_mask': batch_attention_mask,
             'batch_token_type_ids': batch_token_type_ids,
+            'batch_assistant_start': model_inputs['assistant_start'],
             'batch_label_marker': batch_label_marker,
         }
 

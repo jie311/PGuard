@@ -373,6 +373,8 @@ def dist_train_plugin_guard_ind(args):
                 label_type=args.label_type,
                 label_marker=batch['batch_label_marker'],
             )
+            if batch.get('batch_assistant_start') is not None:
+                model_input['assistant_start'] = batch['batch_assistant_start'].to(device)
 
             # multimodal inputs specific to VL models, injected as needed
             # SGLang needs raw PIL images (image_data); HF needs pixel_values/image_grid_thw

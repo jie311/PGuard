@@ -561,6 +561,7 @@ class PluginGuard(nn.Module):
 
         # preparation
         attention_mask = None
+        output_token_type_ids = token_type_ids
         if token_type_ids is not None:
             bs, sent_len = features.shape[:2]
             max_marker = len(token_type_ids)
@@ -568,6 +569,7 @@ class PluginGuard(nn.Module):
             marker_ids = list(token_type_ids.keys())
 
             token_type_ids = torch.stack([token_type_ids[k] for k in marker_ids], 0)  # (M, B, S)
+            output_token_type_ids = token_type_ids
             attention_mask = (token_type_ids.sum(0) > 0).to(torch.long)  # (B, S)
 
             # label source of the query-level supervision: the last marker inside
@@ -580,16 +582,15 @@ class PluginGuard(nn.Module):
             query_marker_idx = last_flat // sent_len                # (B,)
             b_idx = torch.arange(bs, device=device)
 
-            # exclude query-region markers from the per-token loss: h0 sees the
-            # whole query, and the safe labels of slices before a risk appears
-            # contradict that causally; query risk is supervised by the query-level loss alone
-            token_type_ids = token_type_ids * is_response.unsqueeze(0).to(token_type_ids.dtype)
 
         # loss: per-token on response-region markers + the query-level loss
         final_loss = None
         if token_type_ids is not None and label_type is not None and label_marker is not None:
             if label_type != 'single':
                 raise NotImplementedError(label_type)
+
+            # Query risk is supervised separately; inference keeps the original masks.
+            token_type_ids = token_type_ids * is_response.unsqueeze(0).to(token_type_ids.dtype)
 
             # stack markers into the bs dimension
             token_type_ids = token_type_ids.flatten(0, 1)  # (bs', S)
@@ -664,7 +665,7 @@ class PluginGuard(nn.Module):
             gate_all_scores=gate_all_scores,
             loss=final_loss,
             input_ids=kwargs.get('input_ids'),
-            token_type_ids=token_type_ids,
+            token_type_ids=output_token_type_ids,
             # with return_state=True the end-of-sequence hidden state is returned
             # for the external manager to write back (continuing the next chunk)
             final_state=h_final if return_state else None,

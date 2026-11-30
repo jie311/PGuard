@@ -19,8 +19,12 @@ messages -> frozen LLM -> per-layer hidden states -> trainable head -> per-task 
 ## Installation
 
 ```bash
+# Qwen3 / Qwen3-VL / Qwen3.5 / GLM-4.5V
+pip install -r requirements_sglang0510.txt
 pip install -r requirements.txt
-pip install -r requirements_dsv4.txt    # DeepSeek-V4 (sglang 0.5.13, AMD ROCm)
+# DeepSeek-V4-Flash (sglang 0.5.13, AMD ROCm)
+pip install -r requirements_sglang0513.txt
+pip install -r requirements_dsv4.txt
 ```
 
 ## Data format

@@ -42,3 +42,4 @@ class PGuardMultiTasksOutputForCls(ModelOutput):
     input_ids: torch.Tensor = None
     token_type_ids: torch.Tensor = None
     fusion_attentions: torch.FloatTensor = None
+    final_state: Optional[torch.Tensor] = None

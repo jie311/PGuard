@@ -14,4 +14,3 @@ mistral-common==1.9.1
 
 orjson
 IPython
-sglang==0.5.10

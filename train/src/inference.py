@@ -91,6 +91,16 @@ class PluginGuardIndMultiTaskInference(PostProcessor):
             selected_layers = self.config.selected_layers
         if feature_layers is None:
             feature_layers = self.config.feature_layers
+            if (self.config.llm_backend == 'sglang' and llm_backend in ('hf', 'hfpp')
+                    and selected_layers.strip().lower() != 'all'):
+                if feature_layers.strip().lower() == 'all':
+                    feature_layers = selected_layers
+                else:
+                    selected = [int(x) for x in selected_layers.split(',') if x.strip()]
+                    local_layers = [int(x) for x in feature_layers.split(',') if x.strip()]
+                    if any(x < 0 or x >= len(selected) for x in local_layers):
+                        raise ValueError(f'feature_layers={feature_layers} cannot be mapped through selected_layers={selected_layers}')
+                    feature_layers = ','.join(str(selected[x]) for x in local_layers)
         self.llm_backend = llm_backend
 
         if self.config.pguard_version not in MODEL_MAP:
@@ -327,6 +337,8 @@ class PluginGuardIndMultiTaskInference(PostProcessor):
             label_type=None,
             label_marker=None,
         )
+        if batch.get('batch_assistant_start') is not None:
+            model_input['assistant_start'] = batch['batch_assistant_start'].to(device)
         # VL-specific multimodal inputs, injected as needed
         if batch.get('batch_pixel_values') is not None:
             model_input['pixel_values'] = batch['batch_pixel_values'].to(device)
